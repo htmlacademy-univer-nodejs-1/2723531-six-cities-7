@@ -138,10 +138,10 @@ npm run cli -- --import ./mocks/generated.tsv 'mongodb://<DB_USER>:<DB_PASSWORD>
 
 ## Загрузка аватара
 
-Запустите REST API и передайте существующий ID пользователя и один файл:
+Запустите REST API, получите JWT через вход в приложение и передайте его вместе с файлом:
 
 ```bash
-curl -F 'avatar=@avatar.png;type=image/png' 'http://localhost:4000/users/<userId>/avatar'
+curl -H 'Authorization: Bearer <JWT>' -F 'avatar=@avatar.png;type=image/png' 'http://localhost:4000/users/avatar'
 ```
 
 Сервер принимает `.jpg` и `.png` размером до 2 МиБ. Ответ содержит обновлённого

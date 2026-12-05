@@ -1,8 +1,8 @@
 import {inject, injectable} from 'inversify';
 import {StatusCodes} from 'http-status-codes';
 import type {Request, Response} from 'express';
-import {BaseController, DocumentExistsMiddleware, HttpError, ValidateDtoMiddleware, ValidateObjectIdMiddleware} from '../../libs/rest/index.js';
-import {getUserId} from '../../libs/rest/helpers/request-user.js';
+import {BaseController, DocumentExistsMiddleware, HttpError, PrivateRouteMiddleware, ValidateDtoMiddleware, ValidateObjectIdMiddleware} from '../../libs/rest/index.js';
+import {getUserId, requireUserId} from '../../libs/rest/helpers/request-user.js';
 import type {Logger} from '../../logger/index.js';
 import type {City} from '../../types/index.js';
 import {CITIES, Component, HttpMethod} from '../../types/index.js';
@@ -16,7 +16,6 @@ import type {UpdateOfferRequest} from './update-offer-request.type.js';
 import {OfferPreviewRdo} from './rdo/offer-preview.rdo.js';
 import {OfferRdo} from './rdo/offer.rdo.js';
 import {CommentRdo, CommentService} from '../comment/index.js';
-import type {UserService} from '../user/user-service.interface.js';
 
 @injectable()
 export class OfferController extends BaseController {
@@ -24,14 +23,11 @@ export class OfferController extends BaseController {
     @inject(Component.Logger) logger: Logger,
     @inject(Component.OfferService) private readonly offerService: OfferService,
     @inject(Component.CommentService) private readonly commentService: CommentService,
-    @inject(Component.UserService) userService: UserService,
   ) {
     super(logger);
 
     const validateOfferId = new ValidateObjectIdMiddleware('offerId');
-    const validateFavoriteUserId = new ValidateObjectIdMiddleware('userId', 'query');
     const offerExists = new DocumentExistsMiddleware(offerService, 'offerId', 'Предложение не найдено.');
-    const favoriteUserExists = new DocumentExistsMiddleware(userService, 'userId', 'Пользователь не найден.', 'query');
 
     this.addRoute({path: '/', method: HttpMethod.Get, handler: this.index});
     this.addRoute({
@@ -39,9 +35,8 @@ export class OfferController extends BaseController {
       method: HttpMethod.Post,
       handler: this.create,
       middlewares: [
-        new ValidateDtoMiddleware(CreateOfferDto),
-        new ValidateObjectIdMiddleware('userId', 'body'),
-        new DocumentExistsMiddleware(userService, 'userId', 'Автор предложения не найден.', 'body'),
+        new PrivateRouteMiddleware(),
+        new ValidateDtoMiddleware(CreateOfferDto, {whitelist: true, forbidNonWhitelisted: true}),
       ],
     });
     this.addRoute({path: '/premium', method: HttpMethod.Get, handler: this.findPremium});
@@ -49,7 +44,7 @@ export class OfferController extends BaseController {
       path: '/favorites',
       method: HttpMethod.Get,
       handler: this.findFavorites,
-      middlewares: [validateFavoriteUserId, favoriteUserExists],
+      middlewares: [new PrivateRouteMiddleware()],
     });
     this.addRoute({
       path: '/:offerId',
@@ -62,6 +57,7 @@ export class OfferController extends BaseController {
       method: HttpMethod.Patch,
       handler: this.update,
       middlewares: [
+        new PrivateRouteMiddleware(),
         validateOfferId,
         new ValidateDtoMiddleware(UpdateOfferDto, {
           skipUndefinedProperties: true,
@@ -75,19 +71,19 @@ export class OfferController extends BaseController {
       path: '/:offerId',
       method: HttpMethod.Delete,
       handler: this.delete,
-      middlewares: [validateOfferId, offerExists],
+      middlewares: [new PrivateRouteMiddleware(), validateOfferId, offerExists],
     });
     this.addRoute({
       path: '/:offerId/favorite',
       method: HttpMethod.Put,
       handler: this.addFavorite,
-      middlewares: [validateFavoriteUserId, validateOfferId, offerExists, favoriteUserExists],
+      middlewares: [new PrivateRouteMiddleware(), validateOfferId, offerExists],
     });
     this.addRoute({
       path: '/:offerId/favorite',
       method: HttpMethod.Delete,
       handler: this.removeFavorite,
-      middlewares: [validateFavoriteUserId, validateOfferId, offerExists, favoriteUserExists],
+      middlewares: [new PrivateRouteMiddleware(), validateOfferId, offerExists],
     });
     this.addRoute({
       path: '/:offerId/comments',
@@ -125,14 +121,15 @@ export class OfferController extends BaseController {
   }
 
   public async create({body}: CreateOfferRequest, res: Response): Promise<void> {
-    const createdOffer = await this.offerService.create(body);
-    const offer = await this.getOffer(createdOffer._id.toString());
+    const userId = requireUserId(res);
+    const createdOffer = await this.offerService.create({...body, userId});
+    const offer = await this.getOffer(createdOffer._id.toString(), userId);
     this.created(res, fillDTO(OfferRdo, offer));
   }
 
   public async update(req: UpdateOfferRequest, res: Response): Promise<void> {
     const offerId = req.params.offerId as string;
-    const offer = await this.offerService.updateById(offerId, req.body);
+    const offer = await this.offerService.updateById(offerId, req.body, requireUserId(res));
 
     if (!offer) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
@@ -144,7 +141,7 @@ export class OfferController extends BaseController {
   public async delete(req: Request, res: Response): Promise<void> {
     const offerId = req.params.offerId as string;
 
-    if (!await this.offerService.deleteById(offerId)) {
+    if (!await this.offerService.deleteById(offerId, requireUserId(res))) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
     }
 
@@ -162,13 +159,13 @@ export class OfferController extends BaseController {
     this.ok(res, fillDTO(OfferPreviewRdo, offers));
   }
 
-  public async findFavorites(req: Request, res: Response): Promise<void> {
-    const offers = await this.offerService.findFavorites(req.query.userId as string);
+  public async findFavorites(_req: Request, res: Response): Promise<void> {
+    const offers = await this.offerService.findFavorites(requireUserId(res));
     this.ok(res, fillDTO(OfferPreviewRdo, offers));
   }
 
   public async addFavorite(req: Request, res: Response): Promise<void> {
-    const userId = req.query.userId as string;
+    const userId = requireUserId(res);
     const offerId = req.params.offerId as string;
 
     if (!await this.offerService.addToFavorites(offerId, userId)) {
@@ -180,7 +177,7 @@ export class OfferController extends BaseController {
   }
 
   public async removeFavorite(req: Request, res: Response): Promise<void> {
-    const userId = req.query.userId as string;
+    const userId = requireUserId(res);
 
     if (!await this.offerService.removeFromFavorites(req.params.offerId as string, userId)) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение или пользователь не найден.');

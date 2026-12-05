@@ -7,6 +7,7 @@ type RestSchema = {
   PORT: number;
   DB_HOST: string;
   SALT: string;
+  JWT_SECRET: string;
   DB_USER: string;
   DB_PASSWORD: string;
   DB_PORT: number;
@@ -17,6 +18,17 @@ type RestSchema = {
 export default RestSchema;
 
 export const configRestSchema = convict<RestSchema>({
+  JWT_SECRET: {
+    doc: 'Секрет для подписи JWT',
+    format: (value: unknown) => {
+      if (typeof value !== 'string' || value.trim().length < 32) {
+        throw new Error('JWT_SECRET должен содержать минимум 32 символа.');
+      }
+    },
+    env: 'JWT_SECRET',
+    default: null,
+    sensitive: true,
+  },
   UPLOAD_DIRECTORY: {
     doc: 'Каталог загруженных аватаров',
     format: String,

@@ -96,16 +96,14 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
-  /users/{userId}/avatar:
-    parameters:
-      - $ref: '#/components/parameters/UserId'
+  /users/avatar:
     post:
       tags:
         - users
       operationId: uploadAvatar
       summary: Загрузить аватар пользователя
       description: >-
-        Авторизованный пользователь может загрузить только свой аватар. Допустимы изображения с
+        Пользователь определяется по JWT и загружает свой аватар. Допустимы изображения с
         расширениями .jpg и .png и MIME-типами image/jpeg и image/png. Неверный формат файла
         возвращает 400.
       requestBody:
@@ -137,8 +135,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '415':
@@ -440,13 +436,6 @@ components:
       in: path
       required: true
       description: Идентификатор предложения в MongoDB.
-      schema:
-        $ref: '#/components/schemas/ObjectId'
-    UserId:
-      name: userId
-      in: path
-      required: true
-      description: Идентификатор пользователя в MongoDB.
       schema:
         $ref: '#/components/schemas/ObjectId'
     OfferLimit:

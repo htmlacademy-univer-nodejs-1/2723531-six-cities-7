@@ -6,6 +6,9 @@ import type {DatabaseClient} from '../shared/libs/database-client/index.js';
 import {Component} from '../shared/types/index.js';
 import {getMongoURI} from '../shared/helpers/index.js';
 import express from 'express';
+import asyncHandler from 'express-async-handler';
+import {ParseTokenMiddleware} from '../shared/libs/rest/index.js';
+import type {UserService} from '../shared/modules/user/user-service.interface.js';
 import type {Express} from 'express';
 import type {Controller, ExceptionFilter} from '../shared/libs/rest/index.js';
 import {AVATAR_URL_PATH, DEFAULT_AVATAR_FILENAME} from '../shared/modules/user/user.constant.js';
@@ -21,6 +24,7 @@ export class RestApplication {
     @inject(Component.UserController) private readonly userController: Controller,
     @inject(Component.OfferController) private readonly offerController: Controller,
     @inject(Component.CommentController) private readonly commentController: Controller,
+    @inject(Component.UserService) private readonly userService: UserService,
   ) {
     this.server = express();
   }
@@ -54,6 +58,8 @@ export class RestApplication {
       dotfiles: 'ignore',
       setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
     }));
+    const parseToken = new ParseTokenMiddleware(this.config.get('JWT_SECRET'), this.userService);
+    this.server.use(asyncHandler(parseToken.execute.bind(parseToken)));
   }
 
   private initControllers(): void {

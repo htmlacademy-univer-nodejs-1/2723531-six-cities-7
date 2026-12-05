@@ -1,4 +1,6 @@
 import {inject, injectable} from 'inversify';
+import {StatusCodes} from 'http-status-codes';
+import {HttpError} from '../../libs/rest/errors/http-error.js';
 import type {DocumentType, ReturnModelType} from '@typegoose/typegoose';
 import type {Types} from 'mongoose';
 import type {Logger} from '../../logger/index.js';
@@ -116,12 +118,16 @@ export class DefaultOfferService implements OfferService {
     return offers.map((offer) => this.createPreview(offer, favoriteIds));
   }
 
-  public async updateById(offerId: string, dto: UpdateOfferDto, userId?: string): Promise<OfferDetails | null> {
+  public async updateById(offerId: string, dto: UpdateOfferDto, userId: string): Promise<OfferDetails | null> {
     const offer = await this.offerModel
-      .findByIdAndUpdate(offerId, {$set: this.getOfferData(dto)}, {returnDocument: 'after'})
+      .findOneAndUpdate({_id: offerId, userId}, {$set: this.getOfferData(dto)}, {returnDocument: 'after'})
       .exec();
 
     if (!offer) {
+      if (await this.exists(offerId)) {
+        throw new HttpError(StatusCodes.FORBIDDEN, 'Можно редактировать только свои предложения.');
+      }
+
       return null;
     }
 
@@ -129,10 +135,14 @@ export class DefaultOfferService implements OfferService {
     return this.findById(offerId, userId);
   }
 
-  public async deleteById(offerId: string): Promise<DocumentType<OfferEntity> | null> {
-    const offer = await this.offerModel.findByIdAndDelete(offerId).exec();
+  public async deleteById(offerId: string, userId: string): Promise<DocumentType<OfferEntity> | null> {
+    const offer = await this.offerModel.findOneAndDelete({_id: offerId, userId}).exec();
 
     if (!offer) {
+      if (await this.exists(offerId)) {
+        throw new HttpError(StatusCodes.FORBIDDEN, 'Можно удалять только свои предложения.');
+      }
+
       return null;
     }
 

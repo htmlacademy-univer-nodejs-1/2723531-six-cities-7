@@ -3,8 +3,8 @@ import {join} from 'node:path';
 import {inject, injectable} from 'inversify';
 import {StatusCodes} from 'http-status-codes';
 import type {Request, Response} from 'express';
-import {BaseController, DocumentExistsMiddleware, HttpError, ValidateDtoMiddleware, ValidateObjectIdMiddleware} from '../../libs/rest/index.js';
-import {getUserId} from '../../libs/rest/helpers/request-user.js';
+import {BaseController, HttpError, PrivateRouteMiddleware, ValidateDtoMiddleware} from '../../libs/rest/index.js';
+import {getUserId, requireUserId} from '../../libs/rest/helpers/request-user.js';
 import type {Logger} from '../../logger/index.js';
 import type {Config, RestSchema} from '../../libs/config/index.js';
 import {Component, HttpMethod} from '../../types/index.js';
@@ -12,6 +12,8 @@ import {fillDTO} from '../../helpers/index.js';
 import type {UserService} from './user-service.interface.js';
 import type {CreateUserRequest} from './create-user-request.type.js';
 import type {LoginUserRequest} from './login-user-request.type.js';
+import type {AuthService} from '../auth/index.js';
+import {LoggedUserRdo} from './rdo/logged-user.rdo.js';
 import {UserRdo} from './rdo/user.rdo.js';
 import {CreateUserDto} from './dto/create-user.dto.js';
 import {LoginUserDto} from './dto/login-user.dto.js';
@@ -24,6 +26,7 @@ export class UserController extends BaseController {
     @inject(Component.Logger) logger: Logger,
     @inject(Component.UserService) private readonly userService: UserService,
     @inject(Component.Config) private readonly config: Config<RestSchema>,
+    @inject(Component.AuthService) private readonly authService: AuthService,
   ) {
     super(logger);
 
@@ -40,15 +43,19 @@ export class UserController extends BaseController {
       handler: this.login,
       middlewares: [new ValidateDtoMiddleware(LoginUserDto, validatorOptions)],
     });
-    this.addRoute({path: '/login', method: HttpMethod.Get, handler: this.checkAuth});
     this.addRoute({
-      path: '/:userId/avatar',
+      path: '/login',
+      method: HttpMethod.Get,
+      handler: this.checkAuth,
+      middlewares: [new PrivateRouteMiddleware()],
+    });
+    this.addRoute({
+      path: '/avatar',
       method: HttpMethod.Post,
       handler: this.uploadAvatar,
       middlewares: [
-        new ValidateObjectIdMiddleware('userId'),
+        new PrivateRouteMiddleware(),
         new UploadAvatarMiddleware(this.config.get('UPLOAD_DIRECTORY'), logger),
-        new DocumentExistsMiddleware(userService, 'userId', 'Пользователь не найден.'),
       ],
     });
   }
@@ -73,22 +80,27 @@ export class UserController extends BaseController {
     this.created(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
   }
 
-  public async login({body}: LoginUserRequest, _res: Response): Promise<void> {
-    const user = await this.userService.verifyUser(body.email, body.password, this.config.get('SALT'));
-
-    if (!user) {
-      throw new HttpError(StatusCodes.UNAUTHORIZED, 'Неверный email или пароль.', 'UserController');
-    }
-
-    throw new HttpError(StatusCodes.NOT_IMPLEMENTED, 'Выдача токена будет реализована в разделе авторизации.');
+  public async login({body}: LoginUserRequest, res: Response): Promise<void> {
+    const user = await this.authService.verify(body);
+    const token = await this.authService.authenticate(user);
+    this.ok(res, fillDTO(LoggedUserRdo, {
+      token,
+      user: user.toObject({virtuals: true}),
+    }));
   }
 
-  public checkAuth(_req: Request, _res: Response): void {
-    throw new HttpError(StatusCodes.NOT_IMPLEMENTED, 'Проверка токена будет реализована в разделе авторизации.');
+  public async checkAuth(_req: Request, res: Response): Promise<void> {
+    const user = await this.userService.findById(requireUserId(res));
+
+    if (!user) {
+      throw new HttpError(StatusCodes.UNAUTHORIZED, 'Пользователь не найден.');
+    }
+
+    this.ok(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
   }
 
   public async uploadAvatar(req: Request, res: Response): Promise<void> {
-    const userId = req.params.userId as string;
+    const userId = requireUserId(res);
     const file = req.file;
 
     if (!file) {

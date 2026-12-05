@@ -12,9 +12,9 @@ export interface OfferService extends DocumentExists {
 
   find(count?: number, userId?: string): Promise<OfferPreview[]>;
 
-  updateById(offerId: string, dto: UpdateOfferDto, userId?: string): Promise<OfferDetails | null>;
+  updateById(offerId: string, dto: UpdateOfferDto, userId: string): Promise<OfferDetails | null>;
 
-  deleteById(offerId: string): Promise<DocumentType<OfferEntity> | null>;
+  deleteById(offerId: string, userId: string): Promise<DocumentType<OfferEntity> | null>;
 
   findPremium(city: City, userId?: string): Promise<OfferPreview[]>;
 
