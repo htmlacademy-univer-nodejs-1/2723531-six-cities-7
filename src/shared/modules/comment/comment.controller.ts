@@ -43,6 +43,6 @@ export class CommentController extends BaseController {
 
     const comment = await this.commentService.create({offerId, text, rating, userId});
     const response = fillDTO(CommentRdo, comment.toObject({virtuals: true}));
-    this.created(res, response);
+    this.sendCreated(res, response);
   }
 }

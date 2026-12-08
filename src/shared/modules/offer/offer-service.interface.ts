@@ -25,6 +25,4 @@ export interface OfferService extends DocumentExists {
   removeFromFavorites(offerId: string, userId: string): Promise<boolean>;
 
   incCommentCount(offerId: string, rating: number): Promise<DocumentType<OfferEntity> | null>;
-
-  resetCommentStats(offerId: string): Promise<DocumentType<OfferEntity> | null>;
 }

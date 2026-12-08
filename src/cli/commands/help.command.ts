@@ -11,7 +11,7 @@ export class HelpCommand implements CommandInterface {
     Команды:
       --help                          показывает справку
       --version                       выводит номер версии
-      --import <path> <uri> <salt>     импортирует данные из TSV в MongoDB
+      --import <path> [<uri> <salt>]   импортирует данные из TSV в MongoDB
       --generate <n> <path> <url>       генерирует n предложений и сохраняет их в TSV
     `));
   }

@@ -1,29 +1,25 @@
-import dotenv from 'dotenv';
 import {inject, injectable} from 'inversify';
 import type Config from './config.interface.js';
 import type RestSchema from './rest.schema.js';
-import {configRestSchema} from './rest.schema.js';
+import {createRestSchema} from './rest.schema.js';
 import type {Logger} from '../../logger/index.js';
 import {Component} from '../../types/index.js';
+import {loadEnvironment} from '../../helpers/environment.js';
 
 @injectable()
 export class RestConfig implements Config<RestSchema> {
   private readonly config: RestSchema;
 
   constructor(@inject(Component.Logger) private readonly logger: Logger) {
-    const parsedOutput = dotenv.config({quiet: true});
+    loadEnvironment();
 
-    if (parsedOutput.error) {
-      throw new Error('Не удалось загрузить конфигурацию приложения.');
-    }
-
-    configRestSchema.load({});
-    configRestSchema.validate({
+    const schema = createRestSchema();
+    schema.validate({
       allowed: 'strict',
       output: (message: string) => this.logger.info(message),
     });
 
-    this.config = configRestSchema.getProperties();
+    this.config = schema.getProperties();
     this.logger.info(`Конфигурация проверена: параметров=${Object.keys(this.config).length}.`);
   }
 

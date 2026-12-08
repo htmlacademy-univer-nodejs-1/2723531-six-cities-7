@@ -13,6 +13,7 @@
     "cli": "npm run compile && node ./dist/main-cli.js",
     "build": "npm run clean && npm run compile",
     "lint": "eslint src/ --ext .ts",
+    "test": "npm run build && node --test tests/*.test.mjs",
     "compile": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
     "ts": "ts-node",

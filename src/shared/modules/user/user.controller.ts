@@ -78,13 +78,13 @@ export class UserController extends BaseController {
 
     const dto = {...body, avatarPath: DEFAULT_AVATAR_FILENAME};
     const user = await this.userService.create(dto, this.config.get('SALT'));
-    this.created(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
+    this.sendCreated(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
   }
 
   public async login({body}: LoginUserRequest, res: Response): Promise<void> {
     const user = await this.authService.verify(body);
     const token = await this.authService.authenticate(user);
-    this.ok(res, fillDTO(LoggedUserRdo, {
+    this.sendOk(res, fillDTO(LoggedUserRdo, {
       token,
       user: user.toObject({virtuals: true}),
     }));
@@ -97,7 +97,7 @@ export class UserController extends BaseController {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Пользователь не найден.');
     }
 
-    this.ok(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
+    this.sendOk(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
   }
 
   public async uploadAvatar(req: Request, res: Response): Promise<void> {
@@ -120,13 +120,16 @@ export class UserController extends BaseController {
         throw new HttpError(StatusCodes.NOT_FOUND, 'Пользователь не найден.');
       }
     } catch (error: unknown) {
-      await rm(filePath, {force: true}).catch(() => {
+      try {
+        await rm(filePath, {force: true});
+      } catch {
         this.logger.warn(`Не удалось удалить файл аватара после ошибки: userId=${userId}.`);
-      });
+      }
+
       throw error;
     }
 
-    this.ok(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
+    this.sendOk(res, fillDTO(UserRdo, user.toObject({virtuals: true})));
   }
 
 }

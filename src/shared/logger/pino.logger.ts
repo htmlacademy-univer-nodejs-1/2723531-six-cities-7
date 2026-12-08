@@ -11,22 +11,22 @@ export class PinoLogger implements Logger {
     this.logger = pino();
   }
 
-  public debug(message: string, ...args: unknown[]): void {
+  public debug(message: string, ...parameters: unknown[]): void {
     const log: Logger['debug'] = this.logger.debug.bind(this.logger);
-    log(message, ...args);
+    log(message, ...parameters);
   }
 
-  public error(message: string, error: Error, ...args: unknown[]): void {
-    this.logger.error(error, message, ...args);
+  public error(message: string, error: Error, ...parameters: unknown[]): void {
+    this.logger.error(error, message, ...parameters);
   }
 
-  public info(message: string, ...args: unknown[]): void {
+  public info(message: string, ...parameters: unknown[]): void {
     const log: Logger['info'] = this.logger.info.bind(this.logger);
-    log(message, ...args);
+    log(message, ...parameters);
   }
 
-  public warn(message: string, ...args: unknown[]): void {
+  public warn(message: string, ...parameters: unknown[]): void {
     const log: Logger['warn'] = this.logger.warn.bind(this.logger);
-    log(message, ...args);
+    log(message, ...parameters);
   }
 }

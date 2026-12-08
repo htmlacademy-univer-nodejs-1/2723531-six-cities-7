@@ -12,7 +12,7 @@ import type {ExceptionFilter} from './exception-filter.interface.js';
 export class HttpErrorExceptionFilter implements ExceptionFilter {
   constructor(@inject(Component.Logger) private readonly logger: Logger) {}
 
-  public catch(error: unknown, req: Request, res: Response, next: NextFunction): void {
+  public handle(error: unknown, req: Request, res: Response, next: NextFunction): void {
     let httpError = error;
 
     if (error instanceof SyntaxError && 'type' in error && error.type === 'entity.parse.failed') {

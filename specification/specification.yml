@@ -781,7 +781,10 @@ components:
         - isPremium
         - rating
         - commentCount
+        - location
       properties:
+        location:
+          $ref: '#/components/schemas/Coordinates'
         id:
           $ref: '#/components/schemas/Offer/properties/id'
         price:

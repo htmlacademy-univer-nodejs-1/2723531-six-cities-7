@@ -7,6 +7,8 @@ import type {DatabaseClient} from '../../shared/libs/database-client/index.js';
 import type {UserService} from '../../shared/modules/user/index.js';
 import type {OfferService} from '../../shared/modules/offer/index.js';
 import {Component} from '../../shared/types/index.js';
+import {getImportConfig} from '../import-config.js';
+import {validateImportedOffer} from '../import-validator.js';
 
 @injectable()
 export class ImportCommand implements CommandInterface {
@@ -23,6 +25,7 @@ export class ImportCommand implements CommandInterface {
   private async onImportedLine(line: string, lineNumber: number, salt: string): Promise<void> {
     try {
       const offer = createOffer(line);
+      await validateImportedOffer(offer);
       const user = await this.userService.findOrCreate(offer.user, salt);
 
       await this.offerService.create({
@@ -51,42 +54,36 @@ export class ImportCommand implements CommandInterface {
   }
 
   public async execute(...parameters: string[]): Promise<void> {
-    const [filename, uri, salt] = parameters;
-
-    if (parameters.length !== 3 || !filename?.trim() || !uri?.trim() || !salt?.trim()) {
-      console.error(chalk.red('Укажите аргументы: --import <path> <uri> <salt>.'));
-      process.exitCode = 1;
-      return;
-    }
-
-    if (!/^mongodb(?:\+srv)?:\/\//.test(uri.trim())) {
-      console.error(chalk.red('Адрес базы данных должен начинаться с mongodb:// или mongodb+srv://.'));
-      process.exitCode = 1;
-      return;
-    }
-
-    const reader = new TSVFileReader(filename.trim());
+    let reader: TSVFileReader | undefined;
     let connected = false;
-    reader.on('line', (
-      line: string,
-      lineNumber: number,
-      resolve: () => void,
-      reject: (error: unknown) => void,
-    ) => {
-      this.onImportedLine(line, lineNumber, salt).then(resolve, reject);
-    });
-    reader.on('end', (count: number) => this.onCompleteImport(count));
 
     try {
+      const {filename, uri, salt} = getImportConfig(parameters);
+      reader = new TSVFileReader(filename);
+      reader.on('line', async (
+        line: string,
+        lineNumber: number,
+        resolve: () => void,
+        reject: (error: unknown) => void,
+      ) => {
+        try {
+          await this.onImportedLine(line, lineNumber, salt);
+          resolve();
+        } catch (error: unknown) {
+          reject(error);
+        }
+      });
+      reader.on('end', (count: number) => this.onCompleteImport(count));
+
       await this.databaseClient.connect(uri.trim());
       connected = true;
       await reader.read();
     } catch (error: unknown) {
       process.exitCode = 1;
-      console.error(chalk.red(`Не удалось импортировать файл: ${filename.trim()}`));
+      console.error(chalk.red(`Не удалось импортировать файл: ${parameters[0] ?? 'не указан'}`));
       console.error(chalk.red(getErrorMessage(error)));
     } finally {
-      reader.removeAllListeners();
+      reader?.removeAllListeners();
 
       if (connected) {
         try {

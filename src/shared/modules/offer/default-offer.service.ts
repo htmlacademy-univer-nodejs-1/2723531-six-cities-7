@@ -26,9 +26,17 @@ export class DefaultOfferService implements OfferService {
   ) {}
 
   private getOfferData(dto: CreateOfferDto | UpdateOfferDto): UpdateOfferDto {
-    return Object.fromEntries(OFFER_UPDATE_FIELDS
-      .filter((field) => dto[field] !== undefined)
-      .map((field) => [field, dto[field]]));
+    const data: UpdateOfferDto = {};
+
+    for (const field of OFFER_UPDATE_FIELDS) {
+      const value = dto[field];
+
+      if (value !== undefined) {
+        Object.assign(data, {[field]: value});
+      }
+    }
+
+    return data;
   }
 
   private async getFavoriteIds(userId?: string): Promise<Set<string>> {
@@ -54,6 +62,7 @@ export class DefaultOfferService implements OfferService {
       isFavorite: favoriteIds.has(id),
       postDate: offer.postDate,
       city: offer.city,
+      location: {latitude: offer.location.latitude, longitude: offer.location.longitude},
       previewImage: offer.previewImage,
       isPremium: offer.isPremium,
       rating: Math.max(DEFAULT_OFFER_RATING, offer.rating),
@@ -221,11 +230,5 @@ export class DefaultOfferService implements OfferService {
         ]},
       }},
     ], {returnDocument: 'after', updatePipeline: true}).exec();
-  }
-
-  public async resetCommentStats(offerId: string): Promise<DocumentType<OfferEntity> | null> {
-    return this.offerModel.findByIdAndUpdate(offerId, {
-      $set: {commentCount: 0, rating: DEFAULT_OFFER_RATING, ratingSum: 0},
-    }, {returnDocument: 'after'}).exec();
   }
 }

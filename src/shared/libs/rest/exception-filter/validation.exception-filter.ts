@@ -11,7 +11,7 @@ import type {ExceptionFilter} from './exception-filter.interface.js';
 export class ValidationExceptionFilter implements ExceptionFilter {
   constructor(@inject(Component.Logger) private readonly logger: Logger) {}
 
-  public catch(error: unknown, req: Request, res: Response, next: NextFunction): void {
+  public handle(error: unknown, req: Request, res: Response, next: NextFunction): void {
     if (!(error instanceof ValidationError) || res.headersSent) {
       next(error);
       return;

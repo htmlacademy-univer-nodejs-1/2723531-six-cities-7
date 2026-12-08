@@ -1,7 +1,7 @@
 import type {NextFunction, Request, Response} from 'express';
 
 export interface ExceptionFilter {
-  catch(
+  handle(
     error: Error,
     req: Request,
     res: Response,
