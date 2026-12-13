@@ -18,10 +18,10 @@ function isPackageJSONConfig(value: unknown): value is PackageJSONConfig {
 
 export class VersionCommand implements CommandInterface{
 
-  constructor(private readonly filePatch: string = './package.json') {}
+  constructor(private readonly filePath: string = './package.json') {}
 
   private readVersion(): string {
-    const jsonContent = readFileSync(resolve(this.filePatch), 'utf-8');
+    const jsonContent = readFileSync(resolve(this.filePath), 'utf-8');
     const importedContent: unknown = JSON.parse(jsonContent);
 
     if (!isPackageJSONConfig(importedContent)) {
@@ -35,7 +35,7 @@ export class VersionCommand implements CommandInterface{
       const version = this.readVersion();
       console.info(chalk.green(version));
     } catch (error: unknown) {
-      console.error(`Failed to read version from ${this.filePatch}`);
+      console.error(`Failed to read version from ${this.filePath}`);
 
       if (error instanceof Error) {
         console.error(error.message);

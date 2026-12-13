@@ -45,11 +45,21 @@ export class RestApplication {
     await this.databaseClient.connect(uri);
   }
 
-  private initServer(): void {
+  private async initServer(): Promise<void> {
     const port = this.config.get('PORT');
-    this.server.listen(port, () => {
-      this.logger.info(`Сервер запущен на порту ${port}.`);
+
+    await new Promise<void>((resolve, reject) => {
+      this.server.listen(port, (error?: Error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        resolve();
+      });
     });
+
+    this.logger.info(`Сервер запущен на порту ${port}.`);
   }
 
   private initMiddleware(): void {
@@ -82,18 +92,29 @@ export class RestApplication {
     this.server.use((_req, _res, next) => {
       next(new HttpError(StatusCodes.NOT_FOUND, 'Ресурс не найден.'));
     });
-    this.server.use(this.validationExceptionFilter.catch.bind(this.validationExceptionFilter));
-    this.server.use(this.httpExceptionFilter.catch.bind(this.httpExceptionFilter));
-    this.server.use(this.exceptionFilter.catch.bind(this.exceptionFilter));
+    this.server.use(this.validationExceptionFilter.handle.bind(this.validationExceptionFilter));
+    this.server.use(this.httpExceptionFilter.handle.bind(this.httpExceptionFilter));
+    this.server.use(this.exceptionFilter.handle.bind(this.exceptionFilter));
   }
 
   public async init(): Promise<void> {
     await this.initDatabase();
-    this.initMiddleware();
-    this.initControllers();
-    this.initExceptionFilters();
-    this.initServer();
-    this.logger.info('RestApplication initialized');
-    this.logger.info(`Порт приложения: ${this.config.get('PORT')}`);
+
+    try {
+      this.initMiddleware();
+      this.initControllers();
+      this.initExceptionFilters();
+      await this.initServer();
+      this.logger.info('RestApplication initialized');
+      this.logger.info(`Порт приложения: ${this.config.get('PORT')}`);
+    } catch (error: unknown) {
+      try {
+        await this.databaseClient.disconnect();
+      } catch {
+        this.logger.warn('Не удалось закрыть соединение с MongoDB после ошибки запуска.');
+      }
+
+      throw error;
+    }
   }
 }

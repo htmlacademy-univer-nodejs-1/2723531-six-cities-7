@@ -13,7 +13,7 @@ const DEFAULT_CONTENT_TYPE = 'application/json';
 
 @injectable()
 export abstract class BaseController implements Controller {
-  private readonly _router: Router;
+  private readonly routerInstance: Router;
 
   @inject(Component.PathTransformer)
   private pathTransformer!: PathTransformer;
@@ -21,11 +21,11 @@ export abstract class BaseController implements Controller {
   constructor(
     @inject(Component.Logger) protected readonly logger: Logger,
   ) {
-    this._router = Router();
+    this.routerInstance = Router();
   }
 
   public get router(): Router {
-    return this._router;
+    return this.routerInstance;
   }
 
   public addRoute(route: Route): void {
@@ -34,7 +34,7 @@ export abstract class BaseController implements Controller {
       asyncHandler(middleware.execute.bind(middleware))
     );
 
-    this._router[route.method](route.path, ...middlewareHandlers, wrappedHandler);
+    this.routerInstance[route.method](route.path, ...middlewareHandlers, wrappedHandler);
 
     this.logger.info(
       `Маршрут зарегистрирован: ${route.method.toUpperCase()} ${route.path}`,
@@ -48,19 +48,15 @@ export abstract class BaseController implements Controller {
       .json(this.pathTransformer.execute(data));
   }
 
-  public ok<T>(res: Response, data: T): void {
+  public sendOk<T>(res: Response, data: T): void {
     this.send(res, StatusCodes.OK, data);
   }
 
-  public created<T>(res: Response, data: T): void {
+  public sendCreated<T>(res: Response, data: T): void {
     this.send(res, StatusCodes.CREATED, data);
   }
 
-  public noContent(res: Response): void {
+  public sendNoContent(res: Response): void {
     res.status(StatusCodes.NO_CONTENT).send();
-  }
-
-  public notFound(res: Response): void {
-    res.status(StatusCodes.NOT_FOUND).send();
   }
 }

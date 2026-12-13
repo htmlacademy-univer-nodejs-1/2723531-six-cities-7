@@ -4,8 +4,8 @@ import type {ValidationError as ClassValidationError} from 'class-validator';
 import {ApplicationError} from '../libs/rest/types/application-error.enum.js';
 import type {ValidationErrorField} from '../libs/rest/types/validation-error-field.type.js';
 
-export function generateRandomValue(min: number, max: number, numAfterDigit = 0): number {
-  return +((Math.random() * (max - min)) + min).toFixed(numAfterDigit);
+export function generateRandomValue(minimum: number, maximum: number, decimalPlaces = 0): number {
+  return +((Math.random() * (maximum - minimum)) + minimum).toFixed(decimalPlaces);
 }
 
 export function getRandomItems<T>(items: T[]): T[] {
@@ -22,13 +22,13 @@ export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '';
 }
 
-export function fillDTO<T, V>(dto: ClassConstructor<T>, plainObject: V[]): T[];
+export function fillDTO<T, V>(dto: ClassConstructor<T>, plainObjects: V[]): T[];
 export function fillDTO<T, V>(dto: ClassConstructor<T>, plainObject: V): T;
 export function fillDTO<T, V>(
   dto: ClassConstructor<T>,
-  plainObject: V | V[],
+  data: V | V[],
 ): T | T[] {
-  return plainToInstance(dto, plainObject, {
+  return plainToInstance(dto, data, {
     excludeExtraneousValues: true,
   });
 }

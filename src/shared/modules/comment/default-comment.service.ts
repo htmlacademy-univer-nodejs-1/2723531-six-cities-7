@@ -52,11 +52,4 @@ export class DefaultCommentService implements CommentService {
       .populate({path: 'userId', select: USER_PUBLIC_FIELDS})
       .exec();
   }
-
-  public async deleteByOfferId(offerId: string): Promise<number> {
-    const result = await this.commentModel.deleteMany({offerId}).exec();
-    await this.offerService.resetCommentStats(offerId);
-    this.logger.info(`Комментарии удалены: offerId=${offerId}, count=${result.deletedCount}.`);
-    return result.deletedCount;
-  }
 }

@@ -1,3 +1,4 @@
+import {isISO8601, isRFC3339} from 'class-validator';
 import {AMENITIES, CITIES, HOUSING_TYPES, USER_TYPES} from '../types/index.js';
 import type {Offer} from '../types/index.js';
 
@@ -45,7 +46,7 @@ export function createOffer(line: string): Offer {
 
   const postDate = new Date(date);
 
-  if (Number.isNaN(postDate.getTime())) {
+  if (!isRFC3339(date) || !isISO8601(date, {strict: true}) || Number.isNaN(postDate.getTime())) {
     throw new Error(`Invalid publication date: ${date}`);
   }
 

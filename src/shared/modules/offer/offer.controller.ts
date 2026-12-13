@@ -71,7 +71,7 @@ export class OfferController extends BaseController {
     this.addRoute({
       path: '/:offerId',
       method: HttpMethod.Delete,
-      handler: this.delete,
+      handler: this.remove,
       middlewares: [new PrivateRouteMiddleware(), validateOfferId, offerExists],
     });
     this.addRoute({
@@ -113,19 +113,19 @@ export class OfferController extends BaseController {
     }
 
     const offers = await this.offerService.find(limit, getUserId(res));
-    this.ok(res, fillDTO(OfferPreviewRdo, offers));
+    this.sendOk(res, fillDTO(OfferPreviewRdo, offers));
   }
 
   public async show(req: Request, res: Response): Promise<void> {
     const offer = await this.getOffer(req.params.offerId as string, getUserId(res));
-    this.ok(res, fillDTO(OfferRdo, offer));
+    this.sendOk(res, fillDTO(OfferRdo, offer));
   }
 
   public async create({body}: CreateOfferRequest, res: Response): Promise<void> {
     const userId = requireUserId(res);
     const createdOffer = await this.offerService.create({...body, userId});
     const offer = await this.getOffer(createdOffer._id.toString(), userId);
-    this.created(res, fillDTO(OfferRdo, offer));
+    this.sendCreated(res, fillDTO(OfferRdo, offer));
   }
 
   public async update(req: UpdateOfferRequest, res: Response): Promise<void> {
@@ -136,17 +136,17 @@ export class OfferController extends BaseController {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
     }
 
-    this.ok(res, fillDTO(OfferRdo, offer));
+    this.sendOk(res, fillDTO(OfferRdo, offer));
   }
 
-  public async delete(req: Request, res: Response): Promise<void> {
+  public async remove(req: Request, res: Response): Promise<void> {
     const offerId = req.params.offerId as string;
 
     if (!await this.offerService.deleteById(offerId, requireUserId(res))) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено.');
     }
 
-    this.noContent(res);
+    this.sendNoContent(res);
   }
 
   public async findPremium(req: Request, res: Response): Promise<void> {
@@ -157,12 +157,12 @@ export class OfferController extends BaseController {
     }
 
     const offers = await this.offerService.findPremium(city as City, getUserId(res));
-    this.ok(res, fillDTO(OfferPreviewRdo, offers));
+    this.sendOk(res, fillDTO(OfferPreviewRdo, offers));
   }
 
   public async findFavorites(_req: Request, res: Response): Promise<void> {
     const offers = await this.offerService.findFavorites(requireUserId(res));
-    this.ok(res, fillDTO(OfferPreviewRdo, offers));
+    this.sendOk(res, fillDTO(OfferPreviewRdo, offers));
   }
 
   public async addFavorite(req: Request, res: Response): Promise<void> {
@@ -174,7 +174,7 @@ export class OfferController extends BaseController {
     }
 
     const offer = await this.getOffer(offerId, userId);
-    this.ok(res, fillDTO(OfferPreviewRdo, offer));
+    this.sendOk(res, fillDTO(OfferPreviewRdo, offer));
   }
 
   public async removeFavorite(req: Request, res: Response): Promise<void> {
@@ -184,13 +184,13 @@ export class OfferController extends BaseController {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение или пользователь не найден.');
     }
 
-    this.noContent(res);
+    this.sendNoContent(res);
   }
 
   public async getComments(req: Request, res: Response): Promise<void> {
     const offerId = req.params.offerId as string;
     const comments = await this.commentService.findByOfferId(offerId);
     const commentObjects = comments.map((comment) => comment.toObject({virtuals: true}));
-    this.ok(res, fillDTO(CommentRdo, commentObjects));
+    this.sendOk(res, fillDTO(CommentRdo, commentObjects));
   }
 }
